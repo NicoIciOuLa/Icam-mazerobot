@@ -1,0 +1,22 @@
+# VS Code
+.vscode/
+
+# Arduino build files
+build/
+*.hex
+*.elf
+*.bin
+
+# Webots
+*.wbproj.bak
+controllers/*/build/
+
+# Windows
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+~$*
+
+# OS divers
+.DS_Store

@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Micromouse Simulator 5×5</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #f5f5f0;
+  --white:   #ffffff;
+  --black:   #111111;
+  --gray1:   #e8e8e3;  /* light fill */
+  --gray2:   #cccccc;  /* borders */
+  --gray3:   #888888;  /* secondary text */
+  --gray4:   #444444;  /* primary text */
+  --wall:    #111111;  /* walls */
+  --visited: #d8d8d0;  /* visited cell */
+  --queue:   #f0f0e8;  /* BFS queue */
+  --path:    #555555;  /* dijkstra path */
+  --entry:   #777777;  /* entry marker */
+  --robot:   #111111;  /* robot fill */
+  --goal:    #333333;  /* goal fill */
+  --unknown: #f8f8f5;  /* unknown cell */
+  --fm: 'Courier New', Courier, monospace;
+  --fu: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--black);
+  font-family: var(--fu);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 48px;
+}
+
+/* ── Header ── */
+header { text-align: center; margin-bottom: 24px; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: 1px; color: var(--black); }
+.sub { font-size: 11px; color: var(--gray3); letter-spacing: 1px; margin-top: 4px; font-family: var(--fm); }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 0; border-bottom: 1.5px solid var(--black); margin-bottom: 20px; width: 100%; max-width: 960px; }
+.tab {
+  padding: 7px 20px; font-size: 12px; font-weight: 600; letter-spacing: 1px;
+  cursor: pointer; border: 1.5px solid transparent; border-bottom: none;
+  color: var(--gray3); background: transparent; text-transform: uppercase;
+  margin-bottom: -1.5px; transition: color .1s;
+}
+.tab.active { border-color: var(--black); background: var(--bg); color: var(--black); }
+.tab:hover:not(.active) { color: var(--black); }
+.tab-content { display: none; width: 100%; max-width: 960px; }
+.tab-content.active { display: flex; flex-direction: column; gap: 16px; }
+
+/* ── Layout ── */
+.main { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+
+/* ── Panel ── */
+.panel {
+  background: var(--white);
+  border: 1.5px solid var(--black);
+}
+.panel-header {
+  padding: 8px 14px;
+  border-bottom: 1.5px solid var(--black);
+  font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  font-family: var(--fm); color: var(--black);
+  display: flex; align-items: center; gap: 8px;
+}
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--gray2); border: 1px solid var(--gray3);
+  transition: background .2s;
+}
+.status-dot.running { background: var(--black); }
+.status-dot.done    { background: var(--gray4); }
+
+/* ── Mazes ── */
+.mazes { display: flex; gap: 0; }
+.maze-col { display: flex; flex-direction: column; }
+.maze-label {
+  font-size: 9px; font-family: var(--fm); letter-spacing: 2px;
+  text-transform: uppercase; color: var(--gray3);
+  padding: 7px 12px 5px; border-bottom: 1px solid var(--gray1);
+  text-align: center;
+}
+.maze-divider { width: 1.5px; background: var(--black); }
+canvas { display: block; }
+
+/* ── Phase bar ── */
+.phase-bar {
+  padding: 6px 14px; border-top: 1px solid var(--gray2);
+  font-size: 10px; font-family: var(--fm); color: var(--gray3);
+  display: flex; align-items: center; gap: 8px;
+}
+.phase-bar strong { color: var(--black); font-weight: 700; }
+
+/* ── Controls ── */
+.ctrl { padding: 14px; width: 200px; display: flex; flex-direction: column; gap: 11px; }
+.ctrl-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  font-family: var(--fm); color: var(--gray3); margin-bottom: 4px;
+}
+.btn-group { display: flex; flex-direction: column; gap: 4px; }
+.btn {
+  font-family: var(--fu); font-size: 11px; font-weight: 600;
+  padding: 7px 12px; cursor: pointer; transition: background .1s;
+  text-align: left; display: flex; align-items: center; gap: 8px;
+  background: var(--white); color: var(--black);
+  border: 1.5px solid var(--black); letter-spacing: .5px;
+  width: 100%;
+}
+.btn:hover:not(:disabled) { background: var(--black); color: var(--white); }
+.btn:disabled { opacity: .3; cursor: not-allowed; }
+.btn.primary { background: var(--black); color: var(--white); }
+.btn.primary:hover:not(:disabled) { background: var(--gray4); }
+.hr { height: 1px; background: var(--gray2); }
+
+input[type=range] {
+  -webkit-appearance: none; width: 100%; height: 2px;
+  background: var(--gray2); outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--black); cursor: pointer;
+}
+.speed-row { display: flex; align-items: center; gap: 8px; }
+.speed-val { font-family: var(--fm); font-size: 10px; color: var(--gray3); min-width: 36px; text-align: right; }
+
+/* ── Legend ── */
+.leg { display: flex; flex-direction: column; gap: 5px; }
+.leg-row { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--gray4); font-family: var(--fm); }
+.leg-sq { width: 10px; height: 10px; flex-shrink: 0; }
+
+/* ── Badge ── */
+.badge {
+  display: inline-block; padding: 2px 8px;
+  border: 1px solid var(--gray2); font-family: var(--fm);
+  font-size: 9px; color: var(--gray4); letter-spacing: 1px;
+}
+
+/* ── Stats bar ── */
+.stats-bar {
+  display: flex; border-top: 1.5px solid var(--black); font-family: var(--fm);
+}
+.stat { flex: 1; padding: 7px 10px; border-right: 1px solid var(--gray2); font-size: 9px; }
+.stat:last-child { border-right: none; }
+.stat-label { color: var(--gray3); letter-spacing: 1px; margin-bottom: 2px; }
+.stat-val { font-size: 15px; color: var(--black); font-weight: 600; }
+
+/* ── Log ── */
+.log-body {
+  padding: 10px 14px; height: 120px; overflow-y: auto;
+  font-family: var(--fm); font-size: 10px; line-height: 1.7;
+  background: var(--white);
+}
+.log-body::-webkit-scrollbar { width: 4px; }
+.log-body::-webkit-scrollbar-thumb { background: var(--gray2); }
+.log-row { display: flex; gap: 10px; }
+.log-t   { color: var(--gray3); min-width: 42px; }
+.log-bfs { color: var(--black); }
+.log-dijk{ color: var(--gray4); }
+.log-sys { color: var(--gray3); font-style: italic; }
+.log-done{ color: var(--black); font-weight: 700; }
+
+/* ── Code viewer ── */
+.code-wrap {
+  background: var(--white);
+  border: 1.5px solid var(--black);
+  overflow: hidden;
+}
+.code-toolbar {
+  display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+  border-bottom: 1.5px solid var(--black); font-family: var(--fm); font-size: 10px;
+}
+.file-tab {
+  padding: 3px 10px; border: 1px solid var(--gray2); cursor: pointer;
+  font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--gray3); background: var(--bg); transition: all .1s;
+}
+.file-tab.active { border-color: var(--black); color: var(--black); background: var(--white); }
+.file-tab:hover:not(.active) { color: var(--black); }
+pre {
+  margin: 0; padding: 16px; font-family: var(--fm); font-size: 11px;
+  line-height: 1.65; color: var(--black);
+  overflow: auto; max-height: 480px; background: var(--white);
+  white-space: pre;
+}
+.kw  { color: #333; font-weight: 700; }
+.cm  { color: #888; font-style: italic; }
+.str { color: #444; }
+.num { color: #222; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Micromouse Simulator — 5×5</h1>
+  <div class="sub">// BFS exploration · Dijkstra résolution · Capteurs avant/droite/gauche</div>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('sim')">Simulation</div>
+  <div class="tab" onclick="switchTab('code')">Code source</div>
+</div>
+
+<!-- ═══ SIMULATION TAB ═══ -->
+<div class="tab-content active" id="tab-sim">
+  <div class="main">
+
+    <!-- Dual maze -->
+    <div class="panel" style="flex:1;min-width:300px;">
+      <div class="panel-header">
+        <div class="status-dot" id="ph-dot"></div>
+        <span id="ph-lbl">EN ATTENTE</span>
+        <span style="font-size:9px;color:var(--gray3);font-weight:400;margin-left:4px;" id="ph-msg">— Choisissez une entrée</span>
+      </div>
+      <div class="mazes">
+        <div class="maze-col">
+          <div class="maze-label">Labyrinthe réel <em style="font-style:normal;opacity:.6;">(caché au robot)</em></div>
+          <canvas id="cTrue"></canvas>
+        </div>
+        <div class="maze-divider"></div>
+        <div class="maze-col">
+          <div class="maze-label">Carte construite par le robot</div>
+          <canvas id="cRobot"></canvas>
+        </div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat"><div class="stat-label">ÉTAPE</div><div class="stat-val" id="st-step">0</div></div>
+        <div class="stat"><div class="stat-label">CASES CONNUES</div><div class="stat-val" id="st-known">0/25</div></div>
+        <div class="stat"><div class="stat-label">CASES VISITÉES</div><div class="stat-val" id="st-vis">0</div></div>
+        <div class="stat"><div class="stat-label">COÛT CHEMIN</div><div class="stat-val" id="st-cost">—</div></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="panel ctrl">
+      <div class="panel-header" style="border-bottom:none;padding-bottom:4px;">Contrôles</div>
+
+      <div>
+        <div class="ctrl-label">Labyrinthe</div>
+        <div class="btn-group">
+          <button class="btn" onclick="newMaze()">⟳ Nouveau</button>
+          <button class="btn" onclick="resetSim()">↺ Réinitialiser</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="ctrl-label">Entrée robot</div>
+        <p style="font-size:9px;color:var(--gray3);font-family:var(--fm);line-height:1.6;margin-bottom:6px;">
+          Cliquez une case de bordure<br>sur le labyrinthe réel (gauche).
+        </p>
+        <div style="margin-bottom:5px;"><span class="badge" id="entry-badge">Non défini</span></div>
+        <button class="btn" style="font-size:10px;" onclick="randomEntry()">⚄ Aléatoire</button>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="ctrl-label">Objectif (E)</div>
+        <p style="font-size:9px;color:var(--gray3);font-family:var(--fm);line-height:1.6;margin-bottom:6px;">
+          Cliquez une case intérieure<br>pour définir l'objectif.
+        </p>
+        <span class="badge" id="goal-badge">Case 12 — centre</span>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="ctrl-label">Simulation</div>
+        <div class="btn-group">
+          <button class="btn primary" id="btn-run"  onclick="runSim()">▶ Lancer</button>
+          <button class="btn"         id="btn-step" onclick="stepOnce()">⇥ Pas à pas</button>
+          <button class="btn"         id="btn-stop" onclick="stopAnim()" disabled>■ Arrêter</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="ctrl-label" style="display:flex;justify-content:space-between;">
+          Vitesse <span class="speed-val" id="spd-v">400ms</span>
+        </div>
+        <input type="range" id="spd" min="80" max="900" value="500"
+          oninput="document.getElementById('spd-v').textContent=getDelay()+'ms'">
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="ctrl-label">Légende</div>
+        <div class="leg">
+          <div class="leg-row"><div class="leg-sq" style="background:#111;border-radius:50%;"></div>Robot (triangle = direction)</div>
+          <div class="leg-row"><div class="leg-sq" style="background:#fff;border:1.5px solid #111;"></div>Case inconnue</div>
+          <div class="leg-row"><div class="leg-sq" style="background:var(--visited);border:1px solid #ccc;"></div>Visitée (BFS)</div>
+          <div class="leg-row"><div class="leg-sq" style="background:#eee;border:1px solid #bbb;"></div>File BFS</div>
+          <div class="leg-row"><div class="leg-sq" style="background:#555;"></div>Chemin Dijkstra</div>
+          <div class="leg-row"><div class="leg-sq" style="background:#111;"></div>Mur détecté</div>
+          <div class="leg-row"><div class="leg-sq" style="background:#fff;border:2px dashed #777;"></div>Entrée ouverte</div>
+          <div class="leg-row" style="margin-top:4px;border-top:1px solid #ddd;padding-top:4px;">
+            <span style="font-size:9px;color:#888;line-height:1.5;">Capteurs : avant · gauche · droite<br>L'arrière n'est PAS détecté.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="panel" style="width:100%;max-width:960px;">
+    <div class="panel-header">Journal d'exécution</div>
+    <div class="log-body" id="log"></div>
+  </div>
+</div>
+
+<!-- ═══ CODE TAB ═══ -->
+<div class="tab-content" id="tab-code">
+  <div class="code-wrap">
+    <div class="code-toolbar">
+      <strong style="font-size:10px;letter-spacing:1px;">SOURCE</strong>
+      <div class="file-tab active" onclick="showFile('maze')">maze.js</div>
+      <div class="file-tab" onclick="showFile('bfs')">bfs.js</div>
+      <div class="file-tab" onclick="showFile('dijkstra')">dijkstra.js</div>
+      <div class="file-tab" onclick="showFile('sensor')">sensor.js</div>
+    </div>
+    <pre id="code-display"></pre>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════════════════════════
+const N    = 5;
+const CELL = 64;
+const WALL = 5;
+const PAD  = 4;
+const SZ   = PAD + N * CELL + (N - 1) * WALL + PAD;
+
+const cvT  = document.getElementById('cTrue');
+const cvR  = document.getElementById('cRobot');
+cvT.width = cvR.width = SZ;
+cvT.height = cvR.height = SZ;
+const ctxT = cvT.getContext('2d');
+const ctxR = cvR.getContext('2d');
+
+// ════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════
+function idx(r, c)     { return r * N + c; }
+function rc(i)         { return [Math.floor(i / N), i % N]; }
+function wallKey(a, b) { return Math.min(a,b) * 1000 + Math.max(a,b); }
+function outerKey(cell, side) {
+  return cell * 10 + ['top','right','bottom','left'].indexOf(side);
+}
+function cellXY(i) {
+  const [r, c] = rc(i);
+  return [PAD + c*(CELL+WALL), PAD + r*(CELL+WALL)];
+}
+
+// 16 entry slots around the 5×5 border
+function getBorderSlots() {
+  const s = [];
+  for (let c=0;c<N;c++)   s.push({cell:idx(0,c),   side:'top'});
+  for (let r=0;r<N;r++)   s.push({cell:idx(r,N-1), side:'right'});
+  for (let c=N-1;c>=0;c--) s.push({cell:idx(N-1,c), side:'bottom'});
+  for (let r=N-1;r>=0;r--) s.push({cell:idx(r,0),   side:'left'});
+  return s;
+}
+const BORDER_SLOTS = getBorderSlots();
+
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let trueWalls  = new Set();
+let trueOuter  = new Set();
+let knownWalls = new Set();
+let knownOpen  = new Set();
+let cellKnown  = new Array(N*N).fill(false);
+
+let entryCell = -1, entrySide = '';
+let goalCell  = idx(Math.floor(N/2), Math.floor(N/2));
+
+let phase     = 'idle';
+let animId    = null;
+let stepCount = 0;
+
+// BFS
+let bfsQueue   = [];
+let bfsVisited = new Array(N*N).fill(false);
+let bfsParent  = new Array(N*N).fill(-1);
+
+// Robot physical position (for smooth step-by-step movement)
+// The robot moves through intermediate cells on the way to next BFS node
+let robotPos     = -1;   // current cell on screen
+let movePath     = [];   // sequence of cells to physically traverse next
+let moveIdx      = 0;    // index in movePath
+
+// Robot orientation — 0=North(up) 1=East(right) 2=South(down) 3=West(left)
+let robotDir     = 2;    // default: facing South
+
+// Direction vectors [dRow, dCol] for N/E/S/W
+const DIR_VEC  = [[-1,0],[0,1],[1,0],[0,-1]];
+const DIR_NAME = ['N','E','S','W'];
+
+// Given a step from cell `from` to cell `to`, return resulting direction index
+function stepDir(from, to) {
+  const [fr,fc]=rc(from); const [tr,tc]=rc(to);
+  const dr=tr-fr, dc=tc-fc;
+  if (dr===-1) return 0; // North
+  if (dc=== 1) return 1; // East
+  if (dr=== 1) return 2; // South
+  if (dc===-1) return 3; // West
+  return robotDir;
+}
+
+// Return [front, left, right] as absolute direction indices given facing dir d
+function frontLeftRight(d) {
+  return [d, (d+3)%4, (d+1)%4];
+}
+
+// Direction from entry side → initial robot facing (into the maze)
+const ENTRY_SIDE_DIR = { top:2, bottom:0, left:1, right:3 };
+
+// Dijkstra
+let dijkDist = [], dijkPrev = [], dijkVis = [], dijkPQ = [], dijkPath = [];
+
+// ════════════════════════════════════════════════════════════
+//  GRID UTILITIES
+// ════════════════════════════════════════════════════════════
+function gridNeighbors(i) {
+  const [r, c] = rc(i);
+  const res = [];
+  if (r > 0)   res.push(idx(r-1, c));
+  if (r < N-1) res.push(idx(r+1, c));
+  if (c > 0)   res.push(idx(r, c-1));
+  if (c < N-1) res.push(idx(r, c+1));
+  return res;
+}
+function knownNeighbors(i) {
+  return gridNeighbors(i).filter(j => knownOpen.has(wallKey(i, j)));
+}
+
+// ════════════════════════════════════════════════════════════
+//  SENSOR — robot detects only FRONT, LEFT, RIGHT edges
+//  The rear edge (direction the robot came from) is NOT sensed.
+// ════════════════════════════════════════════════════════════
+function sense(pos) {
+  const [r, c] = rc(pos);
+  const disc = [];
+
+  // The 3 sensed absolute directions: front, left, right
+  const [front, left, right] = frontLeftRight(robotDir);
+  const sensedDirs = new Set([front, left, right]);
+
+  // Check each of the 4 grid neighbors
+  for (const nb of gridNeighbors(pos)) {
+    // Determine which absolute direction this neighbor is in
+    const [nr,nc]=rc(nb);
+    const dr=nr-r, dc=nc-c;
+    let absDir;
+    if (dr===-1) absDir=0; // North
+    else if (dc===1) absDir=1; // East
+    else if (dr===1) absDir=2; // South
+    else              absDir=3; // West
+
+    // Skip the rear direction — no sensor there
+    if (!sensedDirs.has(absDir)) continue;
+
+    const k = wallKey(pos, nb);
+    if (!knownWalls.has(k) && !knownOpen.has(k)) {
+      if (trueWalls.has(k)) { knownWalls.add(k); disc.push('wall'); }
+      else                  { knownOpen.add(k);  disc.push('open'); }
+    }
+    if (!cellKnown[nb]) cellKnown[nb] = true;
+  }
+
+  // Perimeter edges — only those in sensed directions
+  const perimMap = { top:0, bottom:2, left:3, right:1 };
+  const perimSides = [];
+  if (r===0)   perimSides.push('top');
+  if (r===N-1) perimSides.push('bottom');
+  if (c===0)   perimSides.push('left');
+  if (c===N-1) perimSides.push('right');
+
+  for (const side of perimSides) {
+    if (!sensedDirs.has(perimMap[side])) continue; // not in sensor arc
+    const ok = outerKey(pos, side);
+    if (!knownWalls.has('o'+ok) && !knownOpen.has('o'+ok)) {
+      if (trueOuter.has(ok)) { knownWalls.add('o'+ok); disc.push('outerwall'); }
+      else                   { knownOpen.add('o'+ok);  disc.push('outeropen'); }
+    }
+  }
+
+  cellKnown[pos] = true;
+  return disc;
+}
+
+// ════════════════════════════════════════════════════════════
+//  BFS — exploration step-by-step
+//  The robot physically moves to the next BFS node before
+//  dequeueing. If the node is not reachable in 1 step,
+//  we retrace via parent chain first.
+// ════════════════════════════════════════════════════════════
+function initBFS() {
+  bfsQueue   = [entryCell];
+  bfsVisited = new Array(N*N).fill(false);
+  bfsParent  = new Array(N*N).fill(-1);
+  bfsVisited[entryCell] = true;
+  robotPos   = entryCell;
+  movePath   = [];
+  moveIdx    = 0;
+  // Set initial direction: robot faces INTO the maze from its entry side
+  robotDir   = ENTRY_SIDE_DIR[entrySide] ?? 2;
+  const disc = sense(entryCell);
+  logDisc(disc, entryCell);
+  log(`BFS init — entrée [${entryCell}] direction ${DIR_NAME[robotDir]}`, 'bfs');
+}
+
+// Build a short physical path from `from` to `to` using BFS parent tree
+// (robot retraces steps to reach the next node to explore)
+function physicalPath(from, to) {
+  // Walk up parent tree from `to` to find common ancestor with `from`
+  // Simple approach: BFS on known map
+  const prev = new Array(N*N).fill(-1);
+  const vis  = new Array(N*N).fill(false);
+  const q    = [from];
+  vis[from]  = true;
+  while (q.length) {
+    const cur = q.shift();
+    if (cur === to) break;
+    for (const nb of knownNeighbors(cur)) {
+      if (!vis[nb]) { vis[nb]=true; prev[nb]=cur; q.push(nb); }
+    }
+  }
+  const path = [];
+  let c = to;
+  while (c !== -1) { path.push(c); c = prev[c]; }
+  return path.reverse(); // from → to
+}
+
+// One logical BFS step = physically move robot to next cell, then process it
+// Returns: 'moving' | 'processed' | 'done'
+function bfsStep() {
+  // If robot still has pending physical movement, advance one cell
+  if (moveIdx < movePath.length - 1) {
+    const prev = movePath[moveIdx];
+    moveIdx++;
+    robotPos = movePath[moveIdx];
+    robotDir = stepDir(prev, robotPos); // update facing direction
+    return 'moving';
+  }
+
+  // Physical movement complete — now process current cell
+  if (bfsQueue.length === 0) return 'done';
+
+  const cur = bfsQueue[0]; // peek (don't shift yet)
+
+  // If robot is not already at `cur`, compute path and start moving
+  if (robotPos !== cur) {
+    movePath = physicalPath(robotPos, cur);
+    moveIdx  = 0;
+    // Advance one step immediately
+    if (movePath.length > 1) {
+      const prev = movePath[0];
+      moveIdx  = 1;
+      robotPos = movePath[moveIdx];
+      robotDir = stepDir(prev, robotPos); // update facing direction
+      return 'moving';
+    }
+  }
+
+  // Robot is now at `cur` — dequeue and process
+  bfsQueue.shift();
+  stepCount++;
+
+  const disc = sense(cur);
+  if (disc.length) logDisc(disc, cur);
+
+  const added = [];
+  for (const nb of knownNeighbors(cur)) {
+    if (!bfsVisited[nb]) {
+      bfsVisited[nb] = true;
+      bfsParent[nb]  = cur;
+      bfsQueue.push(nb);
+      added.push(nb);
+    }
+  }
+
+  log(`BFS [${cur}] → file: [${bfsQueue.slice(0,5).join(',')}${bfsQueue.length>5?'…':''}]`, 'bfs');
+  updateStats();
+  movePath = []; moveIdx = 0;
+  return bfsQueue.length > 0 ? 'processed' : 'done';
+}
+
+// ════════════════════════════════════════════════════════════
+//  DIJKSTRA — on known map
+// ════════════════════════════════════════════════════════════
+function initDijkstra() {
+  dijkDist = new Array(N*N).fill(Infinity);
+  dijkPrev = new Array(N*N).fill(-1);
+  dijkVis  = new Array(N*N).fill(false);
+  dijkDist[entryCell] = 0;
+  dijkPQ   = [{node:entryCell, d:0}];
+  dijkPath = [];
+  robotPos = entryCell;
+  log('Dijkstra — chemin optimal sur carte construite', 'dijk');
+}
+
+function dijkStep() {
+  if (dijkPQ.length === 0) return 'done';
+  dijkPQ.sort((a,b) => a.d - b.d);
+  const {node:cur} = dijkPQ.shift();
+  if (dijkVis[cur]) return dijkPQ.length > 0 ? 'processed' : 'done';
+  dijkVis[cur] = true;
+  robotPos     = cur;
+  stepCount++;
+
+  for (const nb of knownNeighbors(cur)) {
+    if (!dijkVis[nb]) {
+      const nd = dijkDist[cur] + 1;
+      if (nd < dijkDist[nb]) { dijkDist[nb]=nd; dijkPrev[nb]=cur; dijkPQ.push({node:nb,d:nd}); }
+    }
+  }
+
+  log(`Dijkstra [${cur}] dist[E=${goalCell}]=${dijkDist[goalCell]===Infinity?'∞':dijkDist[goalCell]}`, 'dijk');
+  updateStats();
+
+  if (cur === goalCell) { extractPath(); return 'done'; }
+  return dijkPQ.length > 0 ? 'processed' : 'done';
+}
+
+function extractPath() {
+  dijkPath = []; let c = goalCell;
+  while (c !== -1) { dijkPath.push(c); c = dijkPrev[c]; }
+  dijkPath.reverse();
+}
+
+// ════════════════════════════════════════════════════════════
+//  MASTER STEP
+// ════════════════════════════════════════════════════════════
+function masterStep() {
+  if (phase === 'exploring') {
+    const res = bfsStep();
+    if (res === 'done') {
+      phase = 'dijkstra';
+      log('━━ Exploration BFS terminée ━━', 'done');
+      log(`${cellKnown.filter(Boolean).length} cases cartographiées`, 'done');
+      setPhase('DIJKSTRA', 'Calcul du chemin optimal…');
+      initDijkstra();
+    }
+    return true;
+  }
+  if (phase === 'dijkstra') {
+    const res = dijkStep();
+    if (res === 'done') {
+      phase = 'done';
+      const cost = dijkPath.length > 1 ? dijkPath.length-1 : '∞';
+      log(`━━ Dijkstra terminé ━━`, 'done');
+      log(`Chemin: ${dijkPath.join(' → ')} | coût = ${cost}`, 'done');
+      setPhase('RÉSOLU', `Chemin optimal: coût ${cost}`);
+      document.getElementById('ph-dot').className = 'status-dot done';
+      document.getElementById('btn-stop').disabled = true;
+      document.getElementById('btn-run').disabled  = false;
+      updateStats();
+      animateFinalPath();
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function animateFinalPath() {
+  if (dijkPath.length < 2) return;
+  let s = 0;
+  const tid = setInterval(() => {
+    robotPos = dijkPath[s++];
+    drawBoth();
+    if (s >= dijkPath.length) clearInterval(tid);
+  }, Math.min(getDelay(), 200));
+}
+
+// ════════════════════════════════════════════════════════════
+//  MAZE GENERATION
+// ════════════════════════════════════════════════════════════
+function newMaze() {
+  stopAnim();
+  trueWalls.clear(); trueOuter.clear();
+
+  // All interior walls
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) {
+    const i = idx(r,c);
+    if (c<N-1) trueWalls.add(wallKey(i, idx(r,c+1)));
+    if (r<N-1) trueWalls.add(wallKey(i, idx(r+1,c)));
+  }
+  // All perimeter walls
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) {
+    const i = idx(r,c);
+    if (r===0)   trueOuter.add(outerKey(i,'top'));
+    if (r===N-1) trueOuter.add(outerKey(i,'bottom'));
+    if (c===0)   trueOuter.add(outerKey(i,'left'));
+    if (c===N-1) trueOuter.add(outerKey(i,'right'));
+  }
+
+  // DFS carve from goal
+  const visited = new Array(N*N).fill(false);
+  visited[goalCell] = true;
+  const stack = [goalCell];
+  function shuffle(a) { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; }
+  while (stack.length) {
+    const cur = stack[stack.length-1];
+    const unv = shuffle(gridNeighbors(cur).filter(n => !visited[n]));
+    if (unv.length) { trueWalls.delete(wallKey(cur,unv[0])); visited[unv[0]]=true; stack.push(unv[0]); }
+    else stack.pop();
+  }
+  // Extra openings
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) {
+    const i=idx(r,c);
+    if (c<N-1 && Math.random()<0.13) trueWalls.delete(wallKey(i,idx(r,c+1)));
+    if (r<N-1 && Math.random()<0.13) trueWalls.delete(wallKey(i,idx(r+1,c)));
+  }
+
+  randomEntry(false);
+  resetSim(false);
+  log('Nouveau labyrinthe généré (DFS backtracker)', 'sys');
+  log(`Objectif: case ${goalCell} | Entrée: case ${entryCell} côté ${entrySide}`, 'sys');
+}
+
+function randomEntry(doReset=true) {
+  if (entryCell>=0 && entrySide) trueOuter.add(outerKey(entryCell, entrySide));
+  const pick = BORDER_SLOTS[Math.floor(Math.random() * BORDER_SLOTS.length)];
+  entryCell  = pick.cell; entrySide = pick.side;
+  trueOuter.delete(outerKey(entryCell, entrySide));
+  updateEntryBadge();
+  if (doReset) { resetSim(false); log(`Entrée: case ${entryCell}, côté ${entrySide}`, 'sys'); drawBoth(); }
+}
+
+function setEntry(cell, side) {
+  if (entryCell>=0 && entrySide) trueOuter.add(outerKey(entryCell, entrySide));
+  entryCell=cell; entrySide=side;
+  trueOuter.delete(outerKey(cell,side));
+  updateEntryBadge();
+  resetSim(false);
+  log(`Entrée: case ${cell}, côté ${side}`, 'sys');
+  drawBoth();
+}
+
+function updateEntryBadge() {
+  const el = document.getElementById('entry-badge');
+  if (entryCell<0) { el.textContent='Non défini'; return; }
+  const [r,c]=rc(entryCell);
+  const nm={top:'Haut',bottom:'Bas',left:'Gauche',right:'Droite'};
+  el.textContent=`Case ${entryCell} (r${r}c${c}) — ${nm[entrySide]}`;
+}
+
+function resetSim(full=true) {
+  stopAnim();
+  if (full) { entryCell=-1; entrySide=''; updateEntryBadge(); }
+  knownWalls.clear(); knownOpen.clear();
+  cellKnown  = new Array(N*N).fill(false);
+  bfsQueue=[]; bfsVisited=new Array(N*N).fill(false); bfsParent=new Array(N*N).fill(-1);
+  robotPos=entryCell; movePath=[]; moveIdx=0;
+  robotDir = ENTRY_SIDE_DIR[entrySide] ?? 2; // reset direction
+  dijkDist=[]; dijkPrev=[]; dijkVis=[]; dijkPQ=[]; dijkPath=[];
+  stepCount=0; phase='idle';
+  document.getElementById('btn-run').disabled  = false;
+  document.getElementById('btn-step').disabled = false;
+  document.getElementById('btn-stop').disabled = true;
+  document.getElementById('ph-dot').className  = 'status-dot';
+  setPhase('EN ATTENTE', entryCell>=0?'Prêt':'Choisissez une entrée');
+  updateStats(); drawBoth();
+}
+
+// ════════════════════════════════════════════════════════════
+//  RUN / STEP / STOP
+// ════════════════════════════════════════════════════════════
+function getDelay() { return 1010 - parseInt(document.getElementById('spd').value); }
+
+function runSim() {
+  if (phase==='done') return;
+  if (phase==='idle') {
+    if (entryCell<0) { log('⚠ Choisissez une entrée !','sys'); return; }
+    initBFS(); phase='exploring';
+    setPhase('BFS', 'Exploration en cours…');
+    document.getElementById('ph-dot').className='status-dot running';
+    document.getElementById('btn-run').disabled  = true;
+    document.getElementById('btn-stop').disabled = false;
+  }
+  animId = setInterval(() => {
+    const cont = masterStep();
+    drawBoth();
+    if (!cont) { clearInterval(animId); animId=null; }
+  }, getDelay());
+}
+
+function stepOnce() {
+  if (phase==='done') return;
+  if (phase==='idle') {
+    if (entryCell<0) { log('⚠ Choisissez une entrée !','sys'); return; }
+    initBFS(); phase='exploring';
+    setPhase('BFS — PAS À PAS', 'Mode manuel');
+    document.getElementById('ph-dot').className='status-dot running';
+  }
+  masterStep();
+  drawBoth();
+}
+
+function stopAnim() {
+  if (animId) { clearInterval(animId); animId=null; }
+  document.getElementById('btn-stop').disabled=true;
+  document.getElementById('btn-run').disabled=false;
+}
+
+// ════════════════════════════════════════════════════════════
+//  DRAW
+// ════════════════════════════════════════════════════════════
+function drawGrid(ctx, isTrue) {
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,SZ,SZ);
+
+  // Cells
+  for (let i=0; i<N*N; i++) {
+    const [x,y] = cellXY(i);
+
+    if (!isTrue && !cellKnown[i]) {
+      // Unknown cell on robot map
+      ctx.fillStyle='#fafaf8'; ctx.fillRect(x,y,CELL,CELL);
+      ctx.strokeStyle='#e0e0d8'; ctx.lineWidth=.5;
+      ctx.strokeRect(x+.5,y+.5,CELL-1,CELL-1);
+      ctx.fillStyle='#ccc'; ctx.font='11px "Courier New"';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('?', x+CELL/2, y+CELL/2);
+      continue;
+    }
+
+    // Cell background
+    let fill = '#fff';
+    if (!isTrue) {
+      if      (dijkPath.includes(i))      fill = '#e0e0e0';
+      else if (dijkVis[i])                fill = '#ebebeb';
+      else if (bfsQueue.includes(i))      fill = '#f5f5f0';
+      else if (bfsVisited[i])             fill = '#dcdcd8';
+    }
+    if (i===goalCell)  fill='#222';
+    if (i===entryCell && !isTrue) fill='#f8f8f5';
+    if (i===entryCell && isTrue)  fill='#f0f0ec';
+    ctx.fillStyle=fill; ctx.fillRect(x,y,CELL,CELL);
+
+    // Dijkstra dist label (robot map only)
+    if (!isTrue && dijkVis[i] && dijkDist[i]!==undefined && dijkDist[i]!==Infinity) {
+      ctx.fillStyle='#aaa'; ctx.font='8px "Courier New"';
+      ctx.textAlign='center'; ctx.textBaseline='bottom';
+      ctx.fillText('d='+dijkDist[i], x+CELL/2, y+CELL-4);
+    }
+
+    // Cell label
+    let lc='#bbb', lbl=String(i);
+    if (i===goalCell) { lc='#fff'; lbl='E'; }
+    else if (i===entryCell) { lc='#888'; lbl='▶'; }
+    else if (!isTrue && dijkPath.includes(i)) lc='#333';
+    else if (!isTrue && bfsVisited[i]) lc='#888';
+    ctx.fillStyle=lc;
+    ctx.font=(i===goalCell||i===entryCell)?'bold 14px "Courier New"':'11px "Courier New"';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(lbl, x+CELL/2, y+CELL/2);
+  }
+
+  // Dijkstra path line (robot map)
+  if (!isTrue && dijkPath.length>1) {
+    ctx.beginPath(); ctx.strokeStyle='#333'; ctx.lineWidth=3;
+    ctx.lineJoin='round'; ctx.lineCap='round';
+    dijkPath.forEach((id,ix) => {
+      const [x,y]=cellXY(id); const cx=x+CELL/2,cy=y+CELL/2;
+      ix===0?ctx.moveTo(cx,cy):ctx.lineTo(cx,cy);
+    });
+    ctx.stroke();
+  }
+
+  // BFS frontier arrows (robot map)
+  if (!isTrue) {
+    bfsQueue.forEach(i => {
+      if (bfsParent[i]===-1) return;
+      const p=bfsParent[i];
+      const [px,py]=cellXY(p); const [qx,qy]=cellXY(i);
+      ctx.strokeStyle='#bbb'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(px+CELL/2,py+CELL/2); ctx.lineTo(qx+CELL/2,qy+CELL/2); ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // Interior walls
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) {
+    const i=idx(r,c); const [x,y]=cellXY(i);
+    // Right
+    if (c<N-1) {
+      const j=idx(r,c+1); const k=wallKey(i,j); const wx=x+CELL;
+      let wc;
+      if (isTrue) {
+        wc = trueWalls.has(k) ? '#111' : '#e8e8e3';
+      } else {
+        if      (knownWalls.has(k)) wc='#111';
+        else if (knownOpen.has(k))  wc='#e8e8e3';
+        else                        wc='#f0f0ec';
+      }
+      ctx.fillStyle=wc; ctx.fillRect(wx, y, WALL, CELL);
+    }
+    // Bottom
+    if (r<N-1) {
+      const j=idx(r+1,c); const k=wallKey(i,j); const wy=y+CELL;
+      let wc;
+      if (isTrue) {
+        wc = trueWalls.has(k) ? '#111' : '#e8e8e3';
+      } else {
+        if      (knownWalls.has(k)) wc='#111';
+        else if (knownOpen.has(k))  wc='#e8e8e3';
+        else                        wc='#f0f0ec';
+      }
+      ctx.fillStyle=wc; ctx.fillRect(x, wy, CELL, WALL);
+    }
+  }
+
+  // Perimeter walls
+  for (const slot of BORDER_SLOTS) {
+    drawPerimWall(ctx, slot.cell, slot.side, isTrue);
+  }
+
+  // Outer frame
+  ctx.strokeStyle='#111'; ctx.lineWidth=2;
+  ctx.strokeRect(PAD-1, PAD-1, N*(CELL+WALL)-WALL+2, N*(CELL+WALL)-WALL+2);
+
+  // Robot sprite
+  if (robotPos>=0 && (isTrue || !isTrue)) drawRobot(ctx, robotPos);
+}
+
+function drawPerimWall(ctx, cell, side, isTrue) {
+  const [r,c]=rc(cell); const [x,y]=cellXY(cell);
+  let x1,y1,x2,y2;
+  if (side==='top')    {x1=x;y1=y;x2=x+CELL;y2=y;}
+  if (side==='bottom') {x1=x;y1=y+CELL;x2=x+CELL;y2=y+CELL;}
+  if (side==='left')   {x1=x;y1=y;x2=x;y2=y+CELL;}
+  if (side==='right')  {x1=x+CELL;y1=y;x2=x+CELL;y2=y+CELL;}
+
+  const ok = outerKey(cell, side);
+  let isWall, known=true;
+  if (isTrue) {
+    isWall = trueOuter.has(ok);
+  } else {
+    if      (knownWalls.has('o'+ok)) isWall=true;
+    else if (knownOpen.has('o'+ok))  isWall=false;
+    else { known=false; }
+  }
+
+  if (!known) {
+    // Not yet sensed — draw faint line
+    ctx.strokeStyle='#e8e8e3'; ctx.lineWidth=WALL; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    return;
+  }
+
+  if (isWall) {
+    ctx.strokeStyle='#111'; ctx.lineWidth=WALL; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  } else {
+    // Open entry — dashed gray
+    ctx.strokeStyle='#888'; ctx.lineWidth=WALL; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawRobot(ctx, i) {
+  if (i<0) return;
+  const [x,y]=cellXY(i);
+  const cx=x+CELL/2, cy=y+CELL/2;
+  const r = CELL*0.22;
+
+  // Angle: 0=N(-90°), 1=E(0°), 2=S(90°), 3=W(180°)
+  const ang = (robotDir - 1) * Math.PI / 2; // rotate so East=0°
+
+  // Draw filled triangle pointing in robotDir
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(r, 0);                       // tip (front)
+  ctx.lineTo(-r * 0.65,  r * 0.65);      // rear-right
+  ctx.lineTo(-r * 0.65, -r * 0.65);      // rear-left
+  ctx.closePath();
+  ctx.fillStyle = '#111';
+  ctx.fill();
+
+  // Small circle at center
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.2, 0, Math.PI*2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+
+  // Draw sensor arcs: front, left, right (tiny lines from edges)
+  const sensorLen = CELL * 0.14;
+  const sensorAngles = [0, -Math.PI/2, Math.PI/2]; // front, left, right
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1;
+  sensorAngles.forEach(a => {
+    const ex = Math.cos(a) * r;
+    const ey = Math.sin(a) * r;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex + Math.cos(a)*sensorLen, ey + Math.sin(a)*sensorLen);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+function drawBoth() { drawGrid(ctxT, true); drawGrid(ctxR, false); }
+
+// ════════════════════════════════════════════════════════════
+//  CLICK handler — pick entry or goal
+// ════════════════════════════════════════════════════════════
+cvT.addEventListener('click', e => {
+  if (phase!=='idle') return;
+  const rect=cvT.getBoundingClientRect();
+  const sx=SZ/rect.width, sy=SZ/rect.height;
+  const px=(e.clientX-rect.left)*sx, py=(e.clientY-rect.top)*sy;
+
+  const M = 12; // margin pixels around border edge
+  for (const slot of BORDER_SLOTS) {
+    const [x,y]=cellXY(slot.cell);
+    let hit=false;
+    if (slot.side==='top'    && px>=x&&px<=x+CELL&&py>=y-M&&py<=y+M)         hit=true;
+    if (slot.side==='bottom' && px>=x&&px<=x+CELL&&py>=y+CELL-M&&py<=y+CELL+M) hit=true;
+    if (slot.side==='left'   && py>=y&&py<=y+CELL&&px>=x-M&&px<=x+M)         hit=true;
+    if (slot.side==='right'  && py>=y&&py<=y+CELL&&px>=x+CELL-M&&px<=x+CELL+M) hit=true;
+    if (hit) { setEntry(slot.cell, slot.side); return; }
+  }
+  // Click interior = set goal
+  for (let i=0;i<N*N;i++) {
+    const [x,y]=cellXY(i);
+    if (px>=x&&px<=x+CELL&&py>=y&&py<=y+CELL) {
+      goalCell=i;
+      document.getElementById('goal-badge').textContent=`Case ${i}`;
+      resetSim(false);
+      log(`Objectif: case ${i}`,'sys');
+      drawBoth(); return;
+    }
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════════════════════
+let logT=0;
+function log(msg, t='bfs') {
+  const el=document.getElementById('log');
+  const d=document.createElement('div'); d.className='log-row';
+  const cls = t==='dijk'?'log-dijk':t==='sys'?'log-sys':t==='done'?'log-done':'log-bfs';
+  d.innerHTML=`<span class="log-t">[${String(logT++).padStart(3,'0')}]</span><span class="${cls}">${msg}</span>`;
+  el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+function logDisc(disc, pos) {
+  const w=disc.filter(x=>x==='wall'||x==='outerwall').length;
+  const o=disc.filter(x=>x==='open'||x==='outeropen').length;
+  const [f,l,r]=['N','E','S','W'];
+  const [front,left,right]=frontLeftRight(robotDir);
+  const dirs=`face:${DIR_NAME[front]} G:${DIR_NAME[left]} D:${DIR_NAME[right]}`;
+  if (w||o) log(`Capteurs [${pos}] (${dirs}): +${w} mur(s), +${o} passage(s)`,'sys');
+}
+function setPhase(lbl, msg) {
+  document.getElementById('ph-lbl').textContent=lbl;
+  document.getElementById('ph-msg').textContent='— '+msg;
+}
+function updateStats() {
+  document.getElementById('st-step').textContent  = stepCount;
+  document.getElementById('st-known').textContent = cellKnown.filter(Boolean).length+'/25';
+  document.getElementById('st-vis').textContent   = bfsVisited.filter(Boolean).length;
+  document.getElementById('st-cost').textContent  = dijkPath.length>1?dijkPath.length-1:'—';
+}
+
+// ════════════════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['sim','code'][i]===name);
+  });
+  document.getElementById('tab-sim').classList.toggle('active', name==='sim');
+  document.getElementById('tab-code').classList.toggle('active', name==='code');
+  if (name==='code') showFile('maze');
+}
+
+// ════════════════════════════════════════════════════════════
+//  CODE VIEWER
+// ════════════════════════════════════════════════════════════
+const CODE_FILES = {
+  maze: `// ── maze.js ──────────────────────────────────────────────
+// Génération du labyrinthe : DFS recursive backtracker.
+// Tous les murs (intérieurs et de bordure) sont traités
+// de manière identique — le robot n'en fait aucune distinction.
+
+const N = 5;   // grille 5×5 = 25 cases
+
+function newMaze(goalCell) {
+  const trueWalls  = new Set(); // murs intérieurs
+  const trueOuter  = new Set(); // murs de bordure
+
+  // 1. Ajouter TOUS les murs intérieurs
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const i = idx(r, c);
+      if (c < N-1) trueWalls.add(wallKey(i, idx(r, c+1)));
+      if (r < N-1) trueWalls.add(wallKey(i, idx(r+1, c)));
+    }
+  }
+
+  // 2. Ajouter TOUS les murs de bordure (périmètre)
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const i = idx(r, c);
+      if (r === 0)   trueOuter.add(outerKey(i, 'top'));
+      if (r === N-1) trueOuter.add(outerKey(i, 'bottom'));
+      if (c === 0)   trueOuter.add(outerKey(i, 'left'));
+      if (c === N-1) trueOuter.add(outerKey(i, 'right'));
+    }
+  }
+
+  // 3. DFS depuis l'objectif : carver des passages
+  const visited = new Array(N*N).fill(false);
+  visited[goalCell] = true;
+  const stack = [goalCell];
+
+  while (stack.length > 0) {
+    const cur = stack[stack.length - 1];
+    const unvisited = shuffle(
+      gridNeighbors(cur).filter(n => !visited[n])
+    );
+    if (unvisited.length > 0) {
+      const next = unvisited[0];
+      trueWalls.delete(wallKey(cur, next)); // ouvre le passage
+      visited[next] = true;
+      stack.push(next);
+    } else {
+      stack.pop(); // retour arrière
+    }
+  }
+
+  // 4. Entrée : ouvrir une face de bordure
+  //    Le robot entre par cette brèche unique.
+  trueOuter.delete(outerKey(entryCell, entrySide));
+
+  return { trueWalls, trueOuter };
+}
+
+// Encodage des clés de mur (paire non-ordonnée)
+function wallKey(a, b) {
+  return Math.min(a, b) * 1000 + Math.max(a, b);
+}
+
+// Clé pour un mur de bordure (face extérieure d'une case)
+function outerKey(cell, side) {
+  return cell * 10 + ['top','right','bottom','left'].indexOf(side);
+}`,
+
+  bfs: `// ── bfs.js ───────────────────────────────────────────────
+// BFS (Breadth-First Search) : exploration du labyrinthe.
+//
+// Principe : le robot ne connaît pas le labyrinthe à l'avance.
+// Il se déplace physiquement case par case.
+// À chaque position, ses capteurs révèlent les murs adjacents.
+// La file BFS ordonne les cases à visiter.
+
+let bfsQueue   = [entryCell];
+let bfsVisited = new Array(N*N).fill(false);
+let bfsParent  = new Array(N*N).fill(-1);
+bfsVisited[entryCell] = true;
+
+function bfsStep() {
+  // ── Phase de déplacement physique ──
+  // Si le robot n'est pas encore à la prochaine case cible,
+  // il avance d'une case sur le chemin physique.
+  if (moveIdx < movePath.length - 1) {
+    moveIdx++;
+    robotPos = movePath[moveIdx]; // déplacement d'un pas
+    return 'moving';
+  }
+
+  if (bfsQueue.length === 0) return 'done';
+
+  const target = bfsQueue[0]; // prochaine case à explorer
+
+  // ── Déplacement vers la cible ──
+  // Si le robot n'est pas sur la cible, calculer le chemin
+  // physique (BFS sur la carte connue) et commencer à avancer.
+  if (robotPos !== target) {
+    movePath = physicalPath(robotPos, target);
+    moveIdx  = 1;
+    robotPos = movePath[moveIdx];
+    return 'moving';
+  }
+
+  // ── Arrivé à la cible : traiter la case ──
+  bfsQueue.shift(); // défiler
+  sense(robotPos);  // capteurs : découvrir les murs adjacents
+
+  // Enfile les voisins accessibles non encore visités
+  for (const nb of knownNeighbors(robotPos)) {
+    if (!bfsVisited[nb]) {
+      bfsVisited[nb] = true;
+      bfsParent[nb]  = robotPos; // mémoriser le parent
+      bfsQueue.push(nb);
+    }
+  }
+
+  return bfsQueue.length > 0 ? 'processed' : 'done';
+}
+
+// Chemin physique entre deux cases (BFS sur carte connue)
+function physicalPath(from, to) {
+  const prev = new Array(N*N).fill(-1);
+  const vis  = new Array(N*N).fill(false);
+  const q    = [from];
+  vis[from]  = true;
+
+  while (q.length) {
+    const cur = q.shift();
+    if (cur === to) break;
+    for (const nb of knownNeighbors(cur)) {
+      if (!vis[nb]) { vis[nb]=true; prev[nb]=cur; q.push(nb); }
+    }
+  }
+
+  // Reconstruire le chemin
+  const path = [];
+  let c = to;
+  while (c !== -1) { path.push(c); c = prev[c]; }
+  return path.reverse(); // from → to
+}`,
+
+  dijkstra: `// ── dijkstra.js ──────────────────────────────────────────
+// Algorithme de Dijkstra : résolution du labyrinthe.
+//
+// Exécuté APRÈS la phase BFS, sur la carte CONNUE du robot.
+// Trouve le chemin de coût minimal entre l'entrée et l'objectif.
+// Tous les arêtes ont un poids de 1 (grille uniforme).
+
+let dijkDist = new Array(N*N).fill(Infinity);
+let dijkPrev = new Array(N*N).fill(-1);
+let dijkVis  = new Array(N*N).fill(false);
+let dijkPQ   = [{ node: entryCell, d: 0 }];
+dijkDist[entryCell] = 0;
+
+function dijkStep() {
+  if (dijkPQ.length === 0) return 'done';
+
+  // Extraire le nœud de distance minimale (file de priorité triée)
+  dijkPQ.sort((a, b) => a.d - b.d);
+  const { node: cur } = dijkPQ.shift();
+
+  if (dijkVis[cur]) return 'processed'; // déjà traité
+  dijkVis[cur] = true;
+
+  // Relâchement des voisins
+  for (const nb of knownNeighbors(cur)) {
+    if (!dijkVis[nb]) {
+      const newDist = dijkDist[cur] + 1; // poids = 1
+      if (newDist < dijkDist[nb]) {
+        dijkDist[nb] = newDist;
+        dijkPrev[nb] = cur;
+        dijkPQ.push({ node: nb, d: newDist });
+      }
+    }
+  }
+
+  // Arrêt anticipé si objectif atteint
+  if (cur === goalCell) {
+    extractPath();
+    return 'done';
+  }
+
+  return dijkPQ.length > 0 ? 'processed' : 'done';
+}
+
+// Reconstruction du chemin optimal par remontée des parents
+function extractPath() {
+  const path = [];
+  let c = goalCell;
+  while (c !== -1) {
+    path.push(c);
+    c = dijkPrev[c];
+  }
+  dijkPath = path.reverse(); // entrée → objectif
+}
+
+// Complexité : O((V + E) log V)
+// V = cases connues, E = passages connus
+// Sur grille 5×5 uniforme : équivalent à BFS (poids = 1)`,
+
+  sensor: `// ── sensor.js ────────────────────────────────────────────
+// Modèle de capteur ORIENTÉ — avant, gauche, droite uniquement.
+//
+// Le robot a 3 capteurs (infrarouge ou ultrasonique) :
+//   AVANT  : direction de déplacement actuelle
+//   GAUCHE : 90° à gauche de l'avant
+//   DROITE : 90° à droite de l'avant
+//
+// L'arête ARRIÈRE n'est jamais détectée lors d'un déplacement.
+// Résultat : la carte reste incomplète tant que chaque case
+// n'est pas approchée depuis plusieurs directions.
+
+// robotDir : 0=Nord 1=Est 2=Sud 3=Ouest
+// Calculé automatiquement à chaque déplacement.
+
+function frontLeftRight(d) {
+  // Retourne [avant, gauche, droite] en indices absolus
+  return [d, (d+3)%4, (d+1)%4];
+}
+
+function sense(pos) {
+  const [r, c] = rc(pos);
+  const discoveries = [];
+
+  // Arc de détection : avant + gauche + droite (ARRIÈRE exclu)
+  const [front, left, right] = frontLeftRight(robotDir);
+  const sensedDirs = new Set([front, left, right]);
+
+  // Arêtes intérieures
+  for (const nb of gridNeighbors(pos)) {
+    const [nr,nc] = rc(nb);
+    const dr=nr-r, dc=nc-c;
+    let absDir;
+    if      (dr===-1) absDir=0; // Nord
+    else if (dc=== 1) absDir=1; // Est
+    else if (dr=== 1) absDir=2; // Sud
+    else               absDir=3; // Ouest
+
+    if (!sensedDirs.has(absDir)) continue; // hors arc → ignoré
+
+    const k = wallKey(pos, nb);
+    if (!knownWalls.has(k) && !knownOpen.has(k)) {
+      if (trueWalls.has(k)) { knownWalls.add(k); discoveries.push('wall'); }
+      else                  { knownOpen.add(k);  discoveries.push('open'); }
+    }
+    cellKnown[nb] = true;
+  }
+
+  // Arêtes de bordure — même filtre directionnel
+  const perimMap = { top:0, bottom:2, left:3, right:1 };
+  for (const side of ['top','bottom','left','right']) {
+    if (!({'top':r===0,'bottom':r===N-1,'left':c===0,'right':c===N-1}[side])) continue;
+    if (!sensedDirs.has(perimMap[side])) continue;
+    const ok = outerKey(pos, side);
+    if (!knownWalls.has('o'+ok) && !knownOpen.has('o'+ok)) {
+      if (trueOuter.has(ok)) { knownWalls.add('o'+ok); discoveries.push('outerwall'); }
+      else                   { knownOpen.add('o'+ok);  discoveries.push('outeropen'); }
+    }
+  }
+
+  cellKnown[pos] = true;
+  return discoveries;
+}`
+};
+
+function showFile(name) {
+  document.querySelectorAll('.file-tab').forEach(t => {
+    t.classList.toggle('active', t.textContent.toLowerCase().startsWith(name));
+  });
+  const pre = document.getElementById('code-display');
+  pre.textContent = CODE_FILES[name];
+}
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+newMaze();
+showFile('maze');
+log('Système prêt — grille 5×5, 25 cases, 16 entrées possibles', 'sys');
+log('Cliquez le bord du labyrinthe réel pour choisir l\'entrée', 'sys');
+log('Cliquez une case intérieure pour changer l\'objectif', 'sys');
+</script>
+</body>
+</html>

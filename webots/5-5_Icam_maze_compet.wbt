@@ -1,0 +1,271 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023a/projects/robots/gctronic/e-puck/protos/E-puck.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023a/projects/objects/apartment_structure/protos/Wall.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/gctronic/e-puck/protos/E-puckGroundSensors.proto"
+
+WorldInfo {
+  info [
+    ""
+  ]
+  coordinateSystem "NUE"
+}
+Viewpoint {
+  orientation 0.519439812719843 -0.18191928084050857 0.8349177541650715 4.372681875386639
+  position -0.7924328830808549 2.578156038467102 -0.4516561924069675
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  translation 0 -0.05 0
+  rotation -1 0 0 1.5707996938995747
+  floorTileSize 0.4 0.4
+}
+E-puck {
+  hidden position_0_0 1313.1977659885965
+  hidden position_0_1 978.36968290711
+  hidden rotation_1 0 -1 0 6.271148519116617
+  hidden rotation_2 0 -1 0 1.8072250129054723
+  translation -0.3964529999917645 -0.050054623019499374 0.39615898900761976
+  rotation -0.563453390200652 0.5841788684150304 0.5841706315527394 2.1153785951287962
+  controller "TestCouleur"
+  version "2"
+  groundSensorsSlot [
+    E-puckGroundSensors {
+    }
+  ]
+}
+Wall {
+  translation -0.509918 0 -8.55692e-05
+  rotation 0 1 0 1.5707
+  name "2(2)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.509898 0 -0.200086
+  rotation 0 1 0 1.5707
+  name "2(6)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.509878 0 -0.400086
+  rotation 0 1 0 1.5707
+  name "2(7)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.509938 0 0.199914
+  rotation 0 1 0 1.5707
+  name "2(8)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.299958 0 0.399935
+  rotation 0 1 0 1.5707
+  name "2(3)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.299938 0 0.199935
+  rotation 0 1 0 1.5707
+  name "2(22)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.299898 0 -0.200065
+  rotation 0 1 0 1.5707
+  name "2(23)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.109918 0 -4.6e-05
+  rotation 0 1 0 1.5707
+  name "2(26)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.090082 0 -2.6734e-05
+  rotation 0 1 0 1.5707
+  name "2(27)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.090102 0 -0.200027
+  rotation 0 1 0 1.5707
+  name "2(28)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.0900621 0 0.199973
+  rotation 0 1 0 1.5707
+  name "2(29)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.290062 0 0.199993
+  rotation 0 1 0 1.5707
+  name "2(34)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.290042 0 0.399993
+  rotation 0 1 0 1.5707
+  name "2(35)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.199947 0 0.299944
+  rotation 0 1 0 3.1415
+  name "2(31)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 5.3e-05 0 0.299964
+  rotation 0 1 0 3.1415
+  name "2(32)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.400093 0 -0.0999959
+  rotation 0 1 0 3.1415
+  name "2(33)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.109878 0 -0.400046
+  rotation 0 1 0 1.5707
+  name "2(24)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.199887 0 -0.310055
+  rotation 0 1 0 -9.530717958661228e-05
+  name "2(25)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.200113 0 -0.310015
+  rotation 0 1 0 -9.530717958661228e-05
+  name "2(30)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.509958 0 0.399914
+  rotation 0 1 0 1.5707
+  name "2(9)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.399969 0 0.509925
+  rotation 0 1 0 3.1415
+  name "2(10)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.399868 0 -0.500075
+  rotation 0 1 0 3.1415
+  name "2(11)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.199868 0 -0.500055
+  rotation 0 1 0 3.1415
+  name "2(12)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.000132 0 -0.500035
+  rotation 0 1 0 3.1415
+  name "2(16)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.200132 0 -0.500015
+  rotation 0 1 0 3.1415
+  name "2(17)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation -0.199969 0 0.509945
+  rotation 0 1 0 3.1415
+  name "2(13)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 3.1e-05 0 0.509965
+  rotation 0 1 0 3.1415
+  name "2(14)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.200031 0 0.509985
+  rotation 0 1 0 3.1415
+  name "2(15)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.400032 9.5838e-09 0.500002
+  rotation 0.00020123899592472497 0.9999999797490793 2.1696399560627927e-06 -9.530717958661228e-05
+  name "2(4)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.400133 -9.78794e-09 -0.509998
+  rotation -0.000201238995924725 -0.9999999797490794 -2.169639956062793e-06 9.530717932868123e-05
+  name "2(5)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.500082 0 1.17233e-05
+  rotation 0 1 0 1.5707
+  name "2(1)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.500122 0 -0.399988
+  rotation 0 1 0 1.5707
+  name "2(18)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.500102 0 -0.199988
+  rotation 0 1 0 1.5707
+  name "2(19)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.500062 0 0.200012
+  rotation 0 1 0 1.5707
+  name "2(20)"
+  size 0.2 0.1 0.01
+}
+Wall {
+  translation 0.500042 0 0.400012
+  rotation 0 1 0 1.5707
+  name "2(21)"
+  size 0.2 0.1 0.01
+}
+Solid {
+  translation -0.2 -0.05 0.39
+  children [
+    Shape {
+      appearance Appearance {
+        material Material {
+          diffuseColor 1 0 0
+        }
+      }
+      geometry Box {
+        size 0.18 0.001 0.18
+      }
+    }
+  ]
+  name "finish_line"
+  recognitionColors [
+    0 0 0
+  ]
+}
