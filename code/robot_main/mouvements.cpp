@@ -1,9 +1,9 @@
 // ============================================================================
-//  mouvements.cpp — Implémentation des primitives de déplacement
+//  mouvements.cpp — Implementation des primitives de deplacement
 // ============================================================================
-//  Méthode principale : comptage de ticks d'encodeurs.
-//  Fallback sécurité : timeout pour ne jamais bloquer si encodeurs HS.
-//  À prévoir (dimanche) : correction sensorielle post-rotation via HC-SR04.
+//  Methode principale : comptage de ticks d'encodeurs.
+//  Fallback securite : timeout pour ne jamais bloquer si encodeurs HS.
+//  A prevoir (dimanche) : correction sensorielle post-rotation via HC-SR04.
 // ============================================================================
 
 #include <Arduino.h>
@@ -16,29 +16,29 @@
 // ----------------------------------------------------------------------------
 //  Avance d'une case (TAILLE_CASE_CM = 20 cm) en comptant les ticks.
 //  Pendant le mouvement : correction de trajectoire via HC-SR04.
-//  Retour : true si OK, false si obstacle devant détecté.
+//  Retour : true si OK, false si obstacle devant detecte.
 // ----------------------------------------------------------------------------
 bool mv_avancer_case() {
   hw_reset_ticks();
   unsigned long t_start = millis();
 
   while (true) {
-    // Sécurité : mur devant trop proche
+    // Securite : mur devant trop proche
     long d_avant = hw_read_distance_avant();
     if (d_avant > 0 && d_avant < SEUIL_MUR_CM) {
       mv_stop();
       return false;
     }
 
-    // Condition d'arrêt : on a parcouru TICKS_PAR_CASE
-    // On prend la moyenne des deux roues pour tolérer un léger glissement
+    // Condition d'arret : on a parcouru TICKS_PAR_CASE
+    // On prend la moyenne des deux roues pour tolerer un leger glissement
     long ticks_avg = (hw_get_ticks_gauche() + hw_get_ticks_droit()) / 2;
     if (ticks_avg >= TICKS_PAR_CASE) {
       mv_stop();
       return true;
     }
 
-    // Sécurité : timeout global (encodeur mort ou glissement total)
+    // Securite : timeout global (encodeur mort ou glissement total)
     if (millis() - t_start > TIMEOUT_MOUVEMENT_MS) {
       mv_stop();
       Serial.println("TIMEOUT mv_avancer_case");
@@ -55,7 +55,7 @@ bool mv_avancer_case() {
 //  mv_centrer_entre_murs
 // ----------------------------------------------------------------------------
 //  Reprise de la logique du POC Ajustement_Aller_Tout_Droit_Lisse.
-//  Si un des 2 capteurs latéraux ne voit rien (0 = hors plage), on garde
+//  Si un des 2 capteurs lateraux ne voit rien (0 = hors plage), on garde
 //  tout droit.
 // ----------------------------------------------------------------------------
 void mv_centrer_entre_murs() {
@@ -69,12 +69,12 @@ void mv_centrer_entre_murs() {
   }
 
   if (d_gauche < MARGE_CENTRAGE_CM) {
-    // Trop près à gauche -> vire à droite
+    // Trop pres a gauche -> vire a droite
     hw_set_moteur_gauche(VITESSE_CROISIERE);
     hw_set_moteur_droit(VITESSE_CORRECTION);
   }
   else if (d_droit < MARGE_CENTRAGE_CM) {
-    // Trop près à droite -> vire à gauche
+    // Trop pres a droite -> vire a gauche
     hw_set_moteur_gauche(VITESSE_CORRECTION);
     hw_set_moteur_droit(VITESSE_CROISIERE);
   }
@@ -87,9 +87,9 @@ void mv_centrer_entre_murs() {
 // ----------------------------------------------------------------------------
 //  Rotations 90° par comptage de ticks
 // ----------------------------------------------------------------------------
-//  Rotation sur place : moteurs opposés. Un fait autant de ticks que l'autre.
-//  TODO dimanche : ajouter une correction HC-SR04 post-rotation pour vérifier
-//  le parallélisme avec les murs.
+//  Rotation sur place : moteurs opposes. Un fait autant de ticks que l'autre.
+//  TODO dimanche : ajouter une correction HC-SR04 post-rotation pour verifier
+//  le parallelisme avec les murs.
 // ----------------------------------------------------------------------------
 static bool _rotation_ticks(int vitesse_gauche, int vitesse_droit) {
   hw_reset_ticks();
@@ -99,15 +99,13 @@ static bool _rotation_ticks(int vitesse_gauche, int vitesse_droit) {
   hw_set_moteur_droit(vitesse_droit);
 
   while (true) {
-    // Moyenne absolue des ticks (un moteur avance, l'autre recule, mais
-    // le comptage est unsigned côté encodeur)
     long ticks_avg = (hw_get_ticks_gauche() + hw_get_ticks_droit()) / 2;
     if (ticks_avg >= TICKS_PAR_90) {
       mv_stop();
       return true;
     }
 
-    // Sécurité : timeout
+    // Securite : timeout
     if (millis() - t_start > TIMEOUT_MOUVEMENT_MS) {
       mv_stop();
       Serial.println("TIMEOUT rotation");
@@ -126,8 +124,8 @@ bool mv_tourner_gauche_90() {
 }
 
 bool mv_demi_tour() {
-  // Demi-tour = 2 x 90°. On fait 2 rotations successives pour éviter
-  // un TICKS_PAR_180 mal calibré, et pour pouvoir insérer une correction
+  // Demi-tour = 2 x 90°. On fait 2 rotations successives pour eviter
+  // un TICKS_PAR_180 mal calibre, et pour pouvoir inserer une correction
   // capteurs entre les deux plus tard.
   bool ok1 = mv_tourner_droite_90();
   delay(100);
@@ -136,7 +134,7 @@ bool mv_demi_tour() {
 }
 
 // ----------------------------------------------------------------------------
-//  Arrêt
+//  Arret
 // ----------------------------------------------------------------------------
 void mv_stop() {
   hw_stop_moteurs();
