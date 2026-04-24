@@ -1,9 +1,9 @@
 // ============================================================================
 //  mouvements.cpp — Implémentation des primitives de déplacement
 // ============================================================================
-//  Chaque fonction encapsule un mouvement précis du robot.
-//  Les détails d'implémentation (durées, corrections, etc.) seront ajustés
-//  empiriquement lors des tests terrain.
+//  Méthode principale : comptage de ticks d'encodeurs.
+//  Fallback sécurité : timeout pour ne jamais bloquer si encodeurs HS.
+//  À prévoir (dimanche) : correction sensorielle post-rotation via HC-SR04.
 // ============================================================================
 
 #include <Arduino.h>
@@ -14,67 +14,70 @@
 // ----------------------------------------------------------------------------
 //  mv_avancer_case
 // ----------------------------------------------------------------------------
-//  Avance d'exactement une case (TAILLE_CASE_CM = 20 cm) en restant centré.
-//
-//  Deux stratégies possibles pour mesurer les 20 cm :
-//    A) Par temps : vitesse constante * durée étalonnée (simple, imprécis)
-//    B) Par encodeurs : compter les ticks (précis, nécessite POC encodeurs)
-//
-//  TODO Nicolas :
-//    1. Choisir la stratégie (A ou B) selon disponibilité encodeurs samedi
-//    2. Calibrer la durée/nb ticks pour faire exactement 20 cm
-//    3. Pendant le mouvement, appeler mv_centrer_entre_murs() en boucle
-//    4. S'arrêter si hw_read_distance_avant() < SEUIL_MUR_CM (sécurité)
+//  Avance d'une case (TAILLE_CASE_CM = 20 cm) en comptant les ticks.
+//  Pendant le mouvement : correction de trajectoire via HC-SR04.
+//  Retour : true si OK, false si obstacle devant détecté.
 // ----------------------------------------------------------------------------
 bool mv_avancer_case() {
-  // --- Stratégie A provisoire : temps fixe ---
-  // À calibrer empiriquement : combien de ms pour 20 cm à VITESSE_CROISIERE ?
-  const unsigned long DUREE_MS = 1500;   // À CALIBRER
-
+  hw_reset_ticks();
   unsigned long t_start = millis();
-  while (millis() - t_start < DUREE_MS) {
-    // Sécurité : mur devant
+
+  while (true) {
+    // Sécurité : mur devant trop proche
     long d_avant = hw_read_distance_avant();
     if (d_avant > 0 && d_avant < SEUIL_MUR_CM) {
       mv_stop();
       return false;
     }
-    // Avance + correction de trajectoire
+
+    // Condition d'arrêt : on a parcouru TICKS_PAR_CASE
+    // On prend la moyenne des deux roues pour tolérer un léger glissement
+    long ticks_avg = (hw_get_ticks_gauche() + hw_get_ticks_droit()) / 2;
+    if (ticks_avg >= TICKS_PAR_CASE) {
+      mv_stop();
+      return true;
+    }
+
+    // Sécurité : timeout global (encodeur mort ou glissement total)
+    if (millis() - t_start > TIMEOUT_MOUVEMENT_MS) {
+      mv_stop();
+      Serial.println("TIMEOUT mv_avancer_case");
+      return false;
+    }
+
+    // Avance + correction trajectoire
     mv_centrer_entre_murs();
     delay(LOOP_DELAY_MS);
   }
-  mv_stop();
-  return true;
 }
 
 // ----------------------------------------------------------------------------
 //  mv_centrer_entre_murs
 // ----------------------------------------------------------------------------
-//  Ajuste la trajectoire pour rester centré entre les deux murs latéraux.
-//  Logique reprise du POC Ajustement_Aller_Tout_Droit_Lisse.
+//  Reprise de la logique du POC Ajustement_Aller_Tout_Droit_Lisse.
+//  Si un des 2 capteurs latéraux ne voit rien (0 = hors plage), on garde
+//  tout droit.
 // ----------------------------------------------------------------------------
 void mv_centrer_entre_murs() {
   long d_gauche = hw_read_distance_gauche();
   long d_droit  = hw_read_distance_droit();
 
-  // Si un mur manque (couloir ouvert d'un côté), on garde tout droit
   if (d_gauche == 0 || d_droit == 0) {
     hw_set_moteur_gauche(VITESSE_CROISIERE);
     hw_set_moteur_droit(VITESSE_CROISIERE);
     return;
   }
 
-  // Trop près du mur gauche : on vire légèrement à droite
   if (d_gauche < MARGE_CENTRAGE_CM) {
+    // Trop près à gauche -> vire à droite
     hw_set_moteur_gauche(VITESSE_CROISIERE);
     hw_set_moteur_droit(VITESSE_CORRECTION);
   }
-  // Trop près du mur droit : on vire légèrement à gauche
   else if (d_droit < MARGE_CENTRAGE_CM) {
+    // Trop près à droite -> vire à gauche
     hw_set_moteur_gauche(VITESSE_CORRECTION);
     hw_set_moteur_droit(VITESSE_CROISIERE);
   }
-  // Bien centré : tout droit
   else {
     hw_set_moteur_gauche(VITESSE_CROISIERE);
     hw_set_moteur_droit(VITESSE_CROISIERE);
@@ -82,41 +85,54 @@ void mv_centrer_entre_murs() {
 }
 
 // ----------------------------------------------------------------------------
-//  Rotations
+//  Rotations 90° par comptage de ticks
 // ----------------------------------------------------------------------------
-//  TODO Nicolas :
-//    Stratégie A : rotation par temps (DUREE_90 à calibrer)
-//    Stratégie B : rotation par MPU-6050 (précis, nécessite POC gyro)
-//    Stratégie C : rotation par encodeurs différentiels
+//  Rotation sur place : moteurs opposés. Un fait autant de ticks que l'autre.
+//  TODO dimanche : ajouter une correction HC-SR04 post-rotation pour vérifier
+//  le parallélisme avec les murs.
 // ----------------------------------------------------------------------------
-bool mv_tourner_droite_90() {
-  const unsigned long DUREE_MS = 500;    // À CALIBRER
+static bool _rotation_ticks(int vitesse_gauche, int vitesse_droit) {
+  hw_reset_ticks();
+  unsigned long t_start = millis();
 
-  hw_set_moteur_gauche( VITESSE_VIRAGE);
-  hw_set_moteur_droit(-VITESSE_VIRAGE);
-  delay(DUREE_MS);
-  mv_stop();
-  return true;
+  hw_set_moteur_gauche(vitesse_gauche);
+  hw_set_moteur_droit(vitesse_droit);
+
+  while (true) {
+    // Moyenne absolue des ticks (un moteur avance, l'autre recule, mais
+    // le comptage est unsigned côté encodeur)
+    long ticks_avg = (hw_get_ticks_gauche() + hw_get_ticks_droit()) / 2;
+    if (ticks_avg >= TICKS_PAR_90) {
+      mv_stop();
+      return true;
+    }
+
+    // Sécurité : timeout
+    if (millis() - t_start > TIMEOUT_MOUVEMENT_MS) {
+      mv_stop();
+      Serial.println("TIMEOUT rotation");
+      return false;
+    }
+    delay(5);
+  }
+}
+
+bool mv_tourner_droite_90() {
+  return _rotation_ticks(VITESSE_VIRAGE, -VITESSE_VIRAGE);
 }
 
 bool mv_tourner_gauche_90() {
-  const unsigned long DUREE_MS = 500;    // À CALIBRER
-
-  hw_set_moteur_gauche(-VITESSE_VIRAGE);
-  hw_set_moteur_droit( VITESSE_VIRAGE);
-  delay(DUREE_MS);
-  mv_stop();
-  return true;
+  return _rotation_ticks(-VITESSE_VIRAGE, VITESSE_VIRAGE);
 }
 
 bool mv_demi_tour() {
-  const unsigned long DUREE_MS = 1000;   // À CALIBRER (2x rotation 90°)
-
-  hw_set_moteur_gauche( VITESSE_VIRAGE);
-  hw_set_moteur_droit(-VITESSE_VIRAGE);
-  delay(DUREE_MS);
-  mv_stop();
-  return true;
+  // Demi-tour = 2 x 90°. On fait 2 rotations successives pour éviter
+  // un TICKS_PAR_180 mal calibré, et pour pouvoir insérer une correction
+  // capteurs entre les deux plus tard.
+  bool ok1 = mv_tourner_droite_90();
+  delay(100);
+  bool ok2 = mv_tourner_droite_90();
+  return ok1 && ok2;
 }
 
 // ----------------------------------------------------------------------------
